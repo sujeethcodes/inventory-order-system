@@ -62,6 +62,18 @@ type OrderItem struct {
 	UnitPrice float64 `json:"unit_price"`
 }
 
+type RegisterReq struct {
+	Name     string `json:"name" binding:"required"`
+	Email    string `json:"email" binding:"required,email"`
+	Password string `json:"password" binding:"required,min=8"`
+}
+
+type RegisterRes struct {
+	Id    uint   `json:"user_id"`
+	Name  string `json:"name"`
+	Email string `gorm:"type:varchar(191);uniqueIndex" json:"email"`
+}
+
 func (u *User) BeforeCreate(tx *gorm.DB) error {
 	if u.Role == "" {
 		u.Role = "staff"
