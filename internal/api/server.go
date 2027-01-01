@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"inventory-order-system/internal/model"
 
@@ -18,11 +17,12 @@ import (
 )
 
 type Server struct {
-	db          *gorm.DB
-	redis       *redis.Client
-	jwtSecret   []byte
-	router      *gin.Engine
-	authHandler *handler.AuthHandler
+	db             *gorm.DB
+	redis          *redis.Client
+	jwtSecret      []byte
+	router         *gin.Engine
+	authHandler    *handler.AuthHandler
+	productHandler *handler.ProductHandler
 }
 
 func NewServer(db *gorm.DB,
@@ -57,8 +57,8 @@ func (s *Server) routes() {
 	protected.Use(s.authHandler.AuthMiddleware())
 	protected.POST("/branches", s.createBranch)
 	protected.GET("/branches", s.listBranches)
-	protected.POST("/products", s.createProduct)
-	protected.GET("/products", s.listProducts)
+	protected.POST("/products", s.productHandler.CreateProduct)
+	protected.GET("/products", s.productHandler.ListProducts)
 	protected.POST("/inventory", s.setInventory)
 	protected.GET("/branches/:id/inventory", s.branchInventory)
 	protected.POST("/orders", s.createOrder)
@@ -92,45 +92,6 @@ func (s *Server) listBranches(c *gin.Context) {
 		return
 	}
 	c.JSON(200, gin.H{"data": rows})
-}
-
-func (s *Server) createProduct(c *gin.Context) {
-	var req struct {
-		SKU         string  `json:"sku" binding:"required"`
-		Name        string  `json:"name" binding:"required"`
-		Description string  `json:"description"`
-		Price       float64 `json:"price" binding:"gte=0"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, 400, err.Error())
-		return
-	}
-	p := model.Product{SKU: strings.ToUpper(req.SKU), Name: req.Name, Description: req.Description, Price: req.Price}
-	if err := s.db.Create(&p).Error; err != nil {
-		fail(c, 409, "SKU already exists or data is invalid")
-		return
-	}
-	_ = s.redis.Del(c, "products:all").Err()
-	c.JSON(201, p)
-}
-
-func (s *Server) listProducts(c *gin.Context) {
-	ctx := c.Request.Context()
-	cached, err := s.redis.Get(ctx, "products:all").Result()
-	if err == nil {
-		c.Data(200, "application/json; charset=utf-8", []byte(cached))
-		return
-	}
-	var products []model.Product
-	if err := s.db.Order("id desc").Find(&products).Error; err != nil {
-		fail(c, 500, "could not load products")
-		return
-	}
-	body := gin.H{"data": products}
-	if raw, marshalErr := jsonMarshal(body); marshalErr == nil {
-		_ = s.redis.Set(ctx, "products:all", raw, 60*time.Second).Err()
-	}
-	c.JSON(200, body)
 }
 
 func (s *Server) setInventory(c *gin.Context) {
