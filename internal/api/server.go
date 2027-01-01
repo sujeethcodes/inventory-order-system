@@ -25,7 +25,9 @@ type Server struct {
 	authHandler *handler.AuthHandler
 }
 
-func NewServer(db *gorm.DB) *Server {
+func NewServer(db *gorm.DB,
+	redisClient *redis.Client,
+	jwtSecret string) *Server {
 
 	router := gin.Default()
 
