@@ -74,6 +74,11 @@ type RegisterRes struct {
 	Email string `gorm:"type:varchar(191);uniqueIndex" json:"email"`
 }
 
+type LoginReq struct {
+	Email    string `json:"email" binding:"required,email"`
+	Password string `json:"password" binding:"required"`
+}
+
 func (u *User) BeforeCreate(tx *gorm.DB) error {
 	if u.Role == "" {
 		u.Role = "staff"

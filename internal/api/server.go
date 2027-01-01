@@ -48,7 +48,7 @@ func (s *Server) routes() {
 	})
 	v1 := s.router.Group("/api/v1")
 	v1.POST("/auth/register", s.authHandler.Register)
-	// v1.POST("/auth/login", s.authHandler.Login)
+	v1.POST("/auth/login", s.authHandler.Login)
 
 	protected := v1.Group("/")
 	// protected.Use(s.authHandler.AuthMiddleware())

@@ -43,33 +43,20 @@ func (ah *AuthHandler) Register(c *gin.Context) {
 	c.JSON(201, gin.H{"id": user.ID, "name": user.Name, "email": user.Email})
 }
 
-// func (ah *AuthHandler) Login(c *gin.Context) {
-// 	var req struct {
-// 		Email    string `json:"email" binding:"required,email"`
-// 		Password string `json:"password" binding:"required"`
-// 	}
-// 	if err := c.ShouldBindJSON(&req); err != nil {
-// 		fail(c, 400, err.Error())
-// 		return
-// 	}
-// 	var user model.User
-// 	if err := ah.db.Where("email = ?", strings.ToLower(req.Email)).First(&user).Error; err != nil {
-// 		fail(c, 401, "invalid email or password")
-// 		return
-// 	}
-// 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
-// 		fail(c, 401, "invalid email or password")
-// 		return
-// 	}
-// 	claims := jwt.MapClaims{"sub": user.ID, "role": user.Role, "exp": time.Now().Add(24 * time.Hour).Unix()}
-// 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-// 	signed, err := token.SignedString(ah.jwtSecret)
-// 	if err != nil {
-// 		fail(c, 500, "could not create token")
-// 		return
-// 	}
-// 	c.JSON(200, gin.H{"access_token": signed, "token_type": "Bearer", "expires_in": 86400})
-// }
+func (ah *AuthHandler) Login(c *gin.Context) {
+	req := model.LoginReq{}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, 400, err.Error())
+		return
+	}
+	success := ah.authService.Login(req)
+	if !success {
+		fail(c, 400, "login failed")
+		return
+	}
+
+	c.JSON(200, gin.H{"access_token": "signed", "token_type": "Bearer", "expires_in": 86400})
+}
 
 // func (ah *AuthHandler) AuthMiddleware() gin.HandlerFunc {
 // 	return func(c *gin.Context) {
