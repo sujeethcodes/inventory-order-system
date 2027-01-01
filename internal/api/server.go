@@ -2,8 +2,6 @@ package api
 
 import (
 	"net/http"
-	"strconv"
-	"strings"
 
 	"inventory-order-system/internal/model"
 
@@ -17,12 +15,14 @@ import (
 )
 
 type Server struct {
-	db             *gorm.DB
-	redis          *redis.Client
-	jwtSecret      []byte
-	router         *gin.Engine
-	authHandler    *handler.AuthHandler
-	productHandler *handler.ProductHandler
+	db               *gorm.DB
+	redis            *redis.Client
+	jwtSecret        []byte
+	router           *gin.Engine
+	authHandler      *handler.AuthHandler
+	productHandler   *handler.ProductHandler
+	branchHandler    *handler.BranchHandler
+	inventoryHandler *handler.InventoryHandler
 }
 
 func NewServer(db *gorm.DB,
@@ -55,88 +55,16 @@ func (s *Server) routes() {
 
 	protected := v1.Group("/")
 	protected.Use(s.authHandler.AuthMiddleware())
-	protected.POST("/branches", s.createBranch)
-	protected.GET("/branches", s.listBranches)
+	protected.POST("/branches", s.branchHandler.CreateBranch)
+	protected.GET("/branches", s.branchHandler.ListBranches)
 	protected.POST("/products", s.productHandler.CreateProduct)
 	protected.GET("/products", s.productHandler.ListProducts)
-	protected.POST("/inventory", s.setInventory)
-	protected.GET("/branches/:id/inventory", s.branchInventory)
+	protected.POST("/inventory", s.inventoryHandler.SetInventory)
+	protected.GET("/branches/:id/inventory", s.inventoryHandler.BranchInventory)
 	protected.POST("/orders", s.createOrder)
 	protected.GET("/orders", s.listOrders)
 	protected.GET("/orders/:id", s.getOrder)
 	protected.POST("/orders/:id/cancel", s.cancelOrder)
-}
-
-func (s *Server) createBranch(c *gin.Context) {
-	var req struct {
-		Name     string `json:"name" binding:"required"`
-		Code     string `json:"code" binding:"required"`
-		Location string `json:"location"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, 400, err.Error())
-		return
-	}
-	b := model.Branch{Name: req.Name, Code: strings.ToUpper(req.Code), Location: req.Location}
-	if err := s.db.Create(&b).Error; err != nil {
-		fail(c, 409, "branch code already exists or data is invalid")
-		return
-	}
-	c.JSON(201, b)
-}
-
-func (s *Server) listBranches(c *gin.Context) {
-	var rows []model.Branch
-	if err := s.db.Order("id desc").Find(&rows).Error; err != nil {
-		fail(c, 500, "could not load branches")
-		return
-	}
-	c.JSON(200, gin.H{"data": rows})
-}
-
-func (s *Server) setInventory(c *gin.Context) {
-	var req struct {
-		BranchID  uint `json:"branch_id" binding:"required"`
-		ProductID uint `json:"product_id" binding:"required"`
-		Quantity  int  `json:"quantity" binding:"gte=0"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, 400, err.Error())
-		return
-	}
-	var branch model.Branch
-	var product model.Product
-	if s.db.First(&branch, req.BranchID).Error != nil || s.db.First(&product, req.ProductID).Error != nil {
-		fail(c, 404, "branch or product not found")
-		return
-	}
-	var inv model.Inventory
-	err := s.db.Where("branch_id = ? AND product_id = ?", req.BranchID, req.ProductID).First(&inv).Error
-	if err == gorm.ErrRecordNotFound {
-		inv = model.Inventory{BranchID: req.BranchID, ProductID: req.ProductID, Quantity: req.Quantity}
-		err = s.db.Create(&inv).Error
-	} else if err == nil {
-		err = s.db.Model(&inv).Update("quantity", req.Quantity).Error
-	}
-	if err != nil {
-		fail(c, 500, "could not update inventory")
-		return
-	}
-	c.JSON(200, inv)
-}
-
-func (s *Server) branchInventory(c *gin.Context) {
-	id, err := strconv.Atoi(c.Param("id"))
-	if err != nil || id < 1 {
-		fail(c, 400, "invalid branch id")
-		return
-	}
-	var rows []model.Inventory
-	if err := s.db.Where("branch_id = ?", id).Preload("Product").Find(&rows).Error; err != nil {
-		fail(c, 500, "could not load inventory")
-		return
-	}
-	c.JSON(200, gin.H{"data": rows})
 }
 
 func (s *Server) createOrder(c *gin.Context) {
