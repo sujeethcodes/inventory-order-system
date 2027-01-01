@@ -14,7 +14,6 @@ import (
 
 type AuthService struct {
 	redis      *redis.Client
-	jwtSecret  []byte
 	router     *gin.Engine
 	repository *repository.AuthRepo
 }
@@ -45,4 +44,12 @@ func (as *AuthService) Register(req model.RegisterReq) (model.User, error) {
 	as.repository.Register(user)
 
 	return user, nil
+}
+
+func (as *AuthService) Login(req model.LoginReq) bool {
+	success := as.repository.Login(req)
+	if !success {
+		return false
+	}
+	return success
 }
