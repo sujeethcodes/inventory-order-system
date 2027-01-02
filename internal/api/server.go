@@ -20,6 +20,7 @@ type Server struct {
 	branchHandler    *handler.BranchHandler
 	inventoryHandler *handler.InventoryHandler
 	orderHandler     *handler.OrderHandler
+	// middlewareCheck  gin.HandlerFunc
 }
 
 func NewServer(db *gorm.DB,
@@ -29,10 +30,12 @@ func NewServer(db *gorm.DB,
 	router := gin.Default()
 
 	authHandler := handler.NewAuthHandler(db)
+	branchHandler := handler.NewBranchHandler(db)
 
 	s := &Server{
-		router:      router,
-		authHandler: authHandler,
+		router:        router,
+		authHandler:   authHandler,
+		branchHandler: branchHandler,
 	}
 
 	s.routes()
@@ -51,9 +54,9 @@ func (s *Server) routes() {
 	v1.POST("/auth/login", s.authHandler.Login)
 
 	protected := v1.Group("/")
-	// protected.Use(s.authHandler.AuthMiddleware())
+	// protected.Use(s.middlewareCheck)
 	protected.POST("/branches", s.branchHandler.CreateBranch)
-	protected.GET("/branches", s.branchHandler.ListBranches)
+	// protected.GET("/branches", s.branchHandler.ListBranches)
 	protected.POST("/products", s.productHandler.CreateProduct)
 	protected.GET("/products", s.productHandler.ListProducts)
 	protected.POST("/inventory", s.inventoryHandler.SetInventory)
