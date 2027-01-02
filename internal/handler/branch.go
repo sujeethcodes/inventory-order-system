@@ -36,8 +36,6 @@ func (bh *BranchHandler) CreateBranch(c *gin.Context) {
 	c.JSON(201, b)
 }
 
-// test auto build
-
 // func (bh *BranchHandler) ListBranches(c *gin.Context) {
 // 	var rows []model.Branch
 // 	if err := bh.db.Order("id desc").Find(&rows).Error; err != nil {
