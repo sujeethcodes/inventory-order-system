@@ -79,6 +79,12 @@ type LoginReq struct {
 	Password string `json:"password" binding:"required"`
 }
 
+type BranchCreateReq struct {
+	Name     string `json:"name" binding:"required"`
+	Code     string `json:"code" binding:"required"`
+	Location string `json:"location"`
+}
+
 func (u *User) BeforeCreate(tx *gorm.DB) error {
 	if u.Role == "" {
 		u.Role = "staff"
