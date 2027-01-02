@@ -14,13 +14,13 @@ pipeline {
 
         stage('Build') {
             steps {
-                echo 'Build started'
+                sh 'go build ./...'
             }
         }
 
         stage('Test') {
             steps {
-                echo 'Testing started'
+                sh 'go test ./...'
             }
         }
 
